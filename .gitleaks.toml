@@ -1,0 +1,31 @@
+title = "opencode-dann gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+paths = [
+  '''src/cybersecurity/skills-mukul/.*''',
+  '''src/dann-mimo\.ts''',
+  '''src/dann\.ts''',
+]
+regexes = [
+  '''REDACTED''',
+  '''YOUR_KEY''',
+  '''YOUR_API_KEY''',
+  '''YOUR_VT_API_KEY''',
+  '''MISP_KEY''',
+  '''GPP_AES_KEY''',
+  '''misp\.example\.com''',
+  '''target\.com''',
+  '''target\.example\.com''',
+  '''api\.passiv''',
+  '''api\.abuseipdb\.com''',
+  '''api\.virustotal\.com''',
+  '''Sec-WebSocket-Key''',
+  '''osquery''',
+  '''AKIA''',
+  '''ssl_verify''',
+  '''user:key''',
+  '''change(?:it|me)''',
+]

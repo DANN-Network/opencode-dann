@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All products — Fold Studio</title>
+<style>
+  :root{--bg:#fff;--surface:#fafaf8;--fg:#191817;--muted:#726f69;--border:#e7e4de;--accent:#1c4b3c;--accent-2:#e8efe9;--sale:#a3341f;--r:10px;--font:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font);color:var(--fg);background:var(--bg);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .announce{background:var(--accent);color:#f3f6f4;text-align:center;font-size:12.5px;padding:8px 16px;letter-spacing:.01em}
+  header{display:flex;align-items:center;gap:28px;padding:18px 32px;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);z-index:30}
+  .logo{font-size:17px;font-weight:600;letter-spacing:-.03em}
+  nav{display:flex;gap:22px;font-size:13.5px}
+  nav a{color:var(--muted);text-decoration:none}
+  nav a:hover{color:var(--fg)}
+  .actions{margin-left:auto;display:flex;align-items:center;gap:6px}
+  .icon{width:36px;height:36px;display:grid;place-items:center;border:0;background:transparent;border-radius:8px;cursor:pointer;color:var(--fg);position:relative}
+  .icon:hover{background:var(--surface)}
+  .icon svg{width:19px;height:19px}
+  .badge{position:absolute;top:2px;right:2px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:600;display:grid;place-items:center}
+  .wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;max-width:1320px;margin:0 auto;padding:32px}
+  .rail h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+  .rail section{margin-bottom:28px}
+  .rail label{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:13.5px;color:#3d3b37;cursor:pointer}
+  .rail input{width:15px;height:15px;accent-color:var(--accent)}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap}
+  .swatch{width:24px;height:24px;border-radius:50%;border:1px solid var(--border);cursor:pointer}
+  .swatch[aria-pressed="true"]{outline:2px solid var(--fg);outline-offset:2px}
+  .head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:20px}
+  h1{font-size:24px;letter-spacing:-.03em;font-weight:600}
+  .count{color:var(--muted);font-size:13px}
+  select{height:34px;padding:0 28px 0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);font:inherit;font-size:13px;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 18px}
+  .card{display:grid;gap:10px;text-decoration:none;color:inherit}
+  .thumb{position:relative;aspect-ratio:4/5;border-radius:var(--r);overflow:hidden;background:var(--surface)}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s cubic-bezier(.16,1,.3,1)}
+  .card:hover .thumb img{transform:scale(1.03)}
+  .tag{position:absolute;top:10px;left:10px;background:#fff;color:var(--fg);font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:4px}
+  .tag.sale{background:var(--sale);color:#fff}
+  .name{font-size:13.5px;font-weight:500;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .meta{display:flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}
+  .price{font-size:13.5px;font-weight:600}
+  .was{font-size:12px;color:var(--muted);text-decoration:line-through}
+  .colors{display:flex;gap:4px;margin-top:2px}
+  .colors i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.12)}
+  .empty{padding:80px 20px;text-align:center;color:var(--muted)}
+  .drawer{position:fixed;inset:0;display:none;z-index:50}
+  .drawer[open]{display:block}
+  .scrim{position:absolute;inset:0;background:rgba(20,20,20,.35);backdrop-filter:blur(2px)}
+  .panel{position:absolute;top:0;right:0;height:100%;width:min(400px,100%);background:#fff;display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.12)}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;padding:20px;border-bottom:1px solid var(--border)}
+  .panel-head h2{font-size:15px;font-weight:600}
+  .panel-body{flex:1;overflow-y:auto;padding:20px;display:grid;gap:18px;align-content:start}
+  .line{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center}
+  .line img{width:64px;height:80px;object-fit:cover;border-radius:6px}
+  .line .t{font-size:13px;font-weight:500}
+  .line .m{font-size:12px;color:var(--muted);margin-top:2px}
+  .qty{display:inline-flex;border:1px solid var(--border);border-radius:6px;margin-top:6px}
+  .qty button{width:24px;height:24px;border:0;background:transparent;cursor:pointer;font:inherit;color:var(--muted)}
+  .qty span{width:26px;display:grid;place-items:center;font-size:12px}
+  .panel-foot{border-top:1px solid var(--border);padding:20px;display:grid;gap:12px}
+  .row{display:flex;justify-content:space-between;font-size:13.5px}
+  .row.total{font-size:15px;font-weight:600}
+  .ship{font-size:12px;color:var(--muted)}
+  .checkout{height:44px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:500;cursor:pointer}
+  .checkout:hover{filter:brightness(1.08)}
+  .mobile-filter{display:none}
+  @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{grid-template-columns:1fr;padding:20px}.rail{display:none}.mobile-filter{display:inline-flex}}
+  @media(max-width:560px){header{padding:14px 16px;gap:12px}nav{display:none}.grid{gap:18px 12px}h1{font-size:20px}}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="announce">Free shipping over $120 · 30-day returns</div>
+
+<header>
+  <div class="logo">Fold Studio</div>
+  <nav><a href="#">New</a><a href="#">Men</a><a href="#">Women</a><a href="#">Objects</a><a href="#">Sale</a></nav>
+  <div class="actions">
+    <button class="icon" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+    <button class="icon" aria-label="Account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></button>
+    <button class="icon" id="cart-btn" aria-label="Open cart" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16l-1.5 12h-13L4 7Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>
+      <span class="badge" id="cart-count">2</span>
+    </button>
+  </div>
+</header>
+
+<div class="wrap">
+  <aside class="rail" aria-label="Filters">
+    <section>
+      <h2>Category</h2>
+      <label><input type="checkbox" checked> All</label>
+      <label><input type="checkbox"> Outerwear</label>
+      <label><input type="checkbox"> Knitwear</label>
+      <label><input type="checkbox"> Trousers</label>
+      <label><input type="checkbox"> Accessories</label>
+    </section>
+    <section>
+      <h2>Colour</h2>
+      <div class="swatches">
+        <button class="swatch" style="background:#1f2421" aria-pressed="true" aria-label="Forest"></button>
+        <button class="swatch" style="background:#e6e2d8" aria-pressed="false" aria-label="Bone"></button>
+        <button class="swatch" style="background:#8a5a3b" aria-pressed="false" aria-label="Clay"></button>
+        <button class="swatch" style="background:#2c3e63" aria-pressed="false" aria-label="Navy"></button>
+        <button class="swatch" style="background:#7d1f2a" aria-pressed="false" aria-label="Oxblood"></button>
+      </div>
+    </section>
+    <section>
+      <h2>Price</h2>
+      <label><input type="checkbox"> Under $100</label>
+      <label><input type="checkbox"> $100 – $200</label>
+      <label><input type="checkbox"> $200+</label>
+    </section>
+    <section>
+      <h2>Size</h2>
+      <label><input type="checkbox"> XS</label>
+      <label><input type="checkbox"> S</label>
+      <label><input type="checkbox"> M</label>
+      <label><input type="checkbox"> L</label>
+      <label><input type="checkbox"> XL</label>
+    </section>
+  </aside>
+
+  <main>
+    <div class="head">
+      <div>
+        <h1>All products</h1>
+        <p class="count">128 items</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button class="mobile-filter" style="height:34px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:#fff;font:inherit;font-size:13px">Filter</button>
+        <label for="sort" class="count" style="position:absolute;left:-9999px">Sort by</label>
+        <select id="sort"><option>Featured</option><option>Price: low to high</option><option>Price: high to low</option><option>Newest</option></select>
+      </div>
+    </div>
+
+    <div class="grid">
+      <a class="card" href="#">
+        <div class="thumb"><img src="https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=600&q=80" alt="Forest green wool overshirt on a hanger"><span class="tag">New</span></div>
+        <div class="name">Merino overshirt</div>
+        <div class="meta"><span class="price">$168</span></div>
+        <div class="colors"><i style="background:#1f2421"></i><i style="background:#e6e2d8"></i></div>
+      </a>
+      <a class="card" href="#">
+        <div class="thumb"><img src="https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=600&q=80" alt="Bone white knit sweater folded on a chair"></div>
+        <div class="name">Ribbed lambswool crew</div>
+        <div class="meta"><span class="price">$145</span></div>
+        <div class="colors"><i style="background:#e6e2d8"></i><i style="background:#8a5a3b"></i></div>
+      </a>
+      <a class="card" href="#">
+        <div class="thumb"><img src="https://images.unsplash.com/photo-1542272604-787c3835535d?w=600&q=80" alt="Navy pleated trousers on a plain background"><span class="tag sale">−20%</span></div>
+        <div class="name">Pleated wool trousers</div>
+        <div class="meta"><span class="price">$152</span><span class="was">$190</span></div>
+        <div class="colors"><i style="background:#2c3e63"></i><i style="background:#1f2421"></i></div>
+      </a>
+      <a class="card" href="#">
+        <div class="thumb"><img src="https://images.unsplash.com/photo-1551028719-00167b16eac5?w=600&q=80" alt="Brown leather jacket on a mannequin"></div>
+        <div class="name">Leather bomber</div>
+        <div class="meta"><span class="price">$420</span></div>
+        <div class="colors"><i style="background:#8a5a3b"></i></div>
+      </a>
+      <a class="card" href="#">
+        <div class="thumb"><img src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600&q=80" alt="Off-white cotton t-shirt flat lay"></div>
+        <div class="name">Heavy cotton tee</div>
+        <div class="meta"><span class="price">$48</span></div>
+        <div class="colors"><i style="background:#e6e2d8"></i><i style="background:#1f2421"></i><i style="background:#7d1f2a"></i></div>
+      </a>
+      <a class="card" href="#">
+        <div class="thumb"><img src="https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=600&q=80" alt="Oxblood leather tote bag on a bench"><span class="tag">New</span></div>
+        <div class="name">Leather tote</div>
+        <div class="meta"><span class="price">$260</span></div>
+        <div class="colors"><i style="background:#7d1f2a"></i><i style="background:#1f2421"></i></div>
+      </a>
+    </div>
+  </main>
+</div>
+
+<div class="drawer" id="cart" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+  <div class="scrim" data-close></div>
+  <div class="panel">
+    <div class="panel-head">
+      <h2 id="cart-title">Your bag (2)</h2>
+      <button class="icon" data-close aria-label="Close cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="panel-body">
+      <div class="line">
+        <img src="https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=200&q=70" alt="">
+        <div>
+          <div class="t">Merino overshirt</div>
+          <div class="m">Forest · M</div>
+          <div class="qty"><button aria-label="Decrease quantity">−</button><span>1</span><button aria-label="Increase quantity">+</button></div>
+        </div>
+        <div class="price">$168</div>
+      </div>
+      <div class="line">
+        <img src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=200&q=70" alt="">
+        <div>
+          <div class="t">Heavy cotton tee</div>
+          <div class="m">Bone · L</div>
+          <div class="qty"><button aria-label="Decrease quantity">−</button><span>1</span><button aria-label="Increase quantity">+</button></div>
+        </div>
+        <div class="price">$48</div>
+      </div>
+    </div>
+    <div class="panel-foot">
+      <div class="row"><span>Subtotal</span><span>$216.00</span></div>
+      <div class="row"><span>Shipping</span><span>Free</span></div>
+      <div class="row total"><span>Total</span><span>$216.00</span></div>
+      <p class="ship">Taxes calculated at checkout. Free returns within 30 days.</p>
+      <button class="checkout">Checkout</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const drawer = document.getElementById('cart');
+  const cartBtn = document.getElementById('cart-btn');
+  const open = () => { drawer.setAttribute('open', ''); cartBtn.setAttribute('aria-expanded', 'true'); drawer.querySelector('[data-close]').focus(); };
+  const close = () => { drawer.removeAttribute('open'); cartBtn.setAttribute('aria-expanded', 'false'); cartBtn.focus(); };
+  cartBtn.addEventListener('click', open);
+  drawer.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', close));
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && drawer.hasAttribute('open')) close(); });
+  document.querySelectorAll('.swatch').forEach((swatch) => swatch.addEventListener('click', () => {
+    document.querySelectorAll('.swatch').forEach((s) => s.setAttribute('aria-pressed', 'false'));
+    swatch.setAttribute('aria-pressed', 'true');
+  }));
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Cybersecurity training examples use demo/redacted credentials.
+*:src/cybersecurity/skills-mukul/*:*:*
+# Private key regex sanitizers, not real secrets
+*:src/dann-mimo.ts:private-key:*
+*:src/dann.ts:private-key:*

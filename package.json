@@ -1,0 +1,73 @@
+{
+  "name": "opencode-dann",
+  "version": "2.0.0",
+  "description": "DANN — OpenCode & MiMo Code upgrade layer. Anti-slop enforcement, offensive/defensive security skills, design craft scaffolds, web search, OCR, screenshots, MCP, persistent memory, and PR automation.",
+  "type": "module",
+  "main": "dist/dann.js",
+  "module": "dist/dann.js",
+  "exports": {
+    ".": "./dist/dann.js",
+    "./mimo": "./dist/dann-mimo.js",
+    "./codex": "./dist/dann-codex.js",
+    "./claude": "./dist/dann-claude.js"
+  },
+  "scripts": {
+    "build": "bun build src/dann.ts --outfile dist/dann.js --target bun --external bun --external capture-website --external tesseract.js && bun build src/dann-mimo.ts --outfile dist/dann-mimo.js --target node --external capture-website --external tesseract.js && bun build src/dann-codex.ts --outfile dist/dann-codex.js --target node --external capture-website --external tesseract.js && bun build src/dann-claude.ts --outfile dist/dann-claude.js --target node --external capture-website --external tesseract.js",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "dev": "bun run build --watch",
+    "prepublishOnly": "bun run build",
+    "lint": "biome lint src/ --diagnostic-level=error --max-diagnostics=500",
+    "format": "biome format --write src/",
+    "postinstall": "npx puppeteer browsers install chrome 2>/dev/null || true",
+    "verify": "bun run typecheck && bun run build && bun test"
+  },
+  "files": [
+    "dist",
+    "src",
+    "install.sh",
+    "uninstall.sh",
+    "install.bat",
+    "uninstall.bat",
+    "README.md",
+    "CONTRIBUTING.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "mimo",
+    "mimocode",
+    "dann",
+    "ai",
+    "security",
+    "hacking",
+    "pentest",
+    "design",
+    "anti-slop"
+  ],
+  "license": "MIT",
+  "engines": {
+    "bun": ">=1.0.0",
+    "node": ">=18.0.0"
+  },
+  "peerDependencies": {
+    "@opencode-ai/plugin": "*"
+  },
+  "peerDependenciesMeta": {
+    "@opencode-ai/plugin": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "capture-website": "^5.1.0",
+    "npm-pkg": "^2.0.0",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@opencode-ai/plugin": "^1.19.6",
+    "@types/bun": "^1.4.5",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,565 @@
+@echo off
+setlocal enabledelayedexpansion
+
+set "SCRIPT_DIR=%~dp0"
+set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
+set "MODE="
+set "AUTO_YES=false"
+set "DEST="
+set "RUNTIME=opencode"
+
+:parse_args
+if "%~1"=="" goto :parse_done
+if "%~1"=="-g" set "MODE=global" & shift & goto :parse_args
+if "%~1"=="--global" set "MODE=global" & shift & goto :parse_args
+if "%~1"=="-p" set "MODE=project" & shift & goto :parse_args
+if "%~1"=="--project" set "MODE=project" & shift & goto :parse_args
+if "%~1"=="-b" set "MODE=both" & shift & goto :parse_args
+if "%~1"=="--both" set "MODE=both" & shift & goto :parse_args
+if "%~1"=="-y" set "AUTO_YES=true" & shift & goto :parse_args
+if "%~1"=="--yes" set "AUTO_YES=true" & shift & goto :parse_args
+if "%~1"=="-h" goto :usage
+if "%~1"=="--help" goto :usage
+if "%~1"=="-v" goto :version
+if "%~1"=="--version" goto :version
+if "%~1"=="-cx" set "RUNTIME=codex" & shift & goto :parse_args
+if "%~1"=="--codex" set "RUNTIME=codex" & shift & goto :parse_args
+if "%~1"=="-cc" set "RUNTIME=claude" & shift & goto :parse_args
+if "%~1"=="--claude" set "RUNTIME=claude" & shift & goto :parse_args
+echo Unknown flag: %1
+goto :usage
+
+:parse_done
+if "%DEST%"=="" set "DEST=."
+
+echo.
+if "%RUNTIME%"=="codex" (
+  echo   +-------------------------+
+  echo   ^|  DANN - OpenAI Codex   ^|
+  echo   +-------------------------+
+) else if "%RUNTIME%"=="claude" (
+  echo   +-------------------------+
+  echo   ^|  DANN - Claude Code    ^|
+  echo   +-------------------------+
+) else (
+  echo   +-------------------------+
+  echo   ^|    DANN - OpenCode     ^|
+  echo   +-------------------------+
+)
+echo.
+
+:preflight_bun
+where bun >nul 2>nul
+if %errorlevel% equ 0 (
+  for /f "tokens=*" %%i in ('bun --version 2^>nul') do set "BUN_VER=%%i"
+  echo [OK] bun !BUN_VER!
+  goto :preflight_git
+)
+echo [WARN] bun not found. Installing via PowerShell...
+powershell -NoProfile -Command "& { iwr https://bun.sh/install.ps1 -UseBasicParsing | iex }"
+if %errorlevel% neq 0 (
+  echo [FAIL] bun installation failed.
+  echo   Install manually: https://bun.sh
+  exit /b 1
+)
+
+:bun_check_installed
+set "BUN_INSTALL=%USERPROFILE%\.bun"
+set "PATH=%BUN_INSTALL%\bin;%BUN_INSTALL%;%PATH%"
+where bun >nul 2>nul
+if %errorlevel% neq 0 (
+  echo [FAIL] bun installation failed.
+  echo   Restart your shell.
+  exit /b 1
+)
+for /f "tokens=*" %%i in ('bun --version 2^>nul') do set "BUN_VER=%%i"
+echo [OK] bun !BUN_VER! installed
+
+:preflight_git
+where git >nul 2>nul
+if %errorlevel% equ 0 (
+  for /f "tokens=3" %%i in ('git --version 2^>nul') do set "GIT_VER=%%i"
+  echo [OK] git !GIT_VER!
+  goto :preflight_node
+)
+echo [WARN] git not found. Some features need git.
+
+:preflight_node
+where node >nul 2>nul
+if %errorlevel% equ 0 (
+  for /f "tokens=*" %%i in ('node --version 2^>nul') do set "NODE_VER=%%i"
+echo   [OK] node !NODE_VER!
+  goto :preflight_puppeteer
+)
+echo   node not found (optional)
+
+:preflight_puppeteer
+where chromium >nul 2>nul
+if %errorlevel% equ 0 (
+  echo [OK] Chromium found for Puppeteer
+  goto :build_plugin
+)
+echo [WARN] Chromium not found. dann_webss requires it.
+echo   Install manually or let Puppeteer download it during npm install.
+
+:build_plugin
+echo.
+echo Building plugin...
+if not exist "%SCRIPT_DIR%\package.json" (
+  echo [FAIL] package.json not found in %SCRIPT_DIR%
+  exit /b 1
+)
+
+bun install --cwd "%SCRIPT_DIR%" --frozen-lockfile 2>nul
+if %errorlevel% neq 0 (
+  echo   Lockfile mismatch, running bun install...
+  bun install --cwd "%SCRIPT_DIR%"
+  if !errorlevel! neq 0 (
+    echo [FAIL] bun install failed
+    exit /b 1
+  )
+)
+
+bun run --cwd "%SCRIPT_DIR%" build
+if %errorlevel% neq 0 (
+  echo [FAIL] Build failed. Check: bun run typecheck
+  exit /b 1
+)
+
+if not exist "%SCRIPT_DIR%\dist\dann.js" (
+  echo [FAIL] dist/dann.js not found after build
+  exit /b 1
+)
+
+for %%i in ("%SCRIPT_DIR%\dist\dann.js") do set "SIZE=%%~zi"
+echo [OK] Build complete (!SIZE! bytes)
+echo.
+
+:choose_mode
+if not "%MODE%"=="" goto :do_install
+if "%AUTO_YES%"=="true" set "MODE=project" & goto :do_install
+if "%RUNTIME%"=="codex" (
+  set "dir_label=.codex-plugin\"
+) else if "%RUNTIME%"=="claude" (
+  set "dir_label=.claude-plugin\"
+) else (
+  set "dir_label=.opencode\"
+)
+echo Install target:
+echo   1) Project-level   -> .\!dir_label!
+echo   2) Global           -> %%USERPROFILE%%\.config\!RUNTIME!\
+echo   3) Both
+echo.
+set /p "CHOICE=  Choose [1-3] (default: 1): "
+if "%CHOICE%"=="" set "CHOICE=1"
+if "%CHOICE%"=="1" set "MODE=project"
+if "%CHOICE%"=="2" set "MODE=global"
+if "%CHOICE%"=="3" set "MODE=both"
+if "%MODE%"=="" echo Invalid choice. & exit /b 1
+
+:do_install
+echo Installing:
+
+if "%RUNTIME%"=="codex" (
+  if "%MODE%"=="project" call :install_codex_to "%CD%\.codex-plugin" "Project-level (Codex)"
+  if "%MODE%"=="global" call :install_codex_to "%USERPROFILE%\.config\codex" "Global (Codex)"
+  if "%MODE%"=="both" (
+    call :install_codex_to "%USERPROFILE%\.config\codex" "Global (Codex)"
+    echo.
+    call :install_codex_to "%CD%\.codex-plugin" "Project-level (Codex)"
+  )
+) else if "%RUNTIME%"=="claude" (
+  if "%MODE%"=="project" call :install_claude_to "%CD%\.claude-plugin" "Project-level (Claude Code)"
+  if "%MODE%"=="global" call :install_claude_to "%USERPROFILE%\.config\claude" "Global (Claude Code)"
+  if "%MODE%"=="both" (
+    call :install_claude_to "%USERPROFILE%\.config\claude" "Global (Claude Code)"
+    echo.
+    call :install_claude_to "%CD%\.claude-plugin" "Project-level (Claude Code)"
+  )
+) else (
+  if "%MODE%"=="project" call :install_to "%CD%\.opencode" "Project-level"
+  if "%MODE%"=="global" call :install_to "%USERPROFILE%\.config\opencode" "Global"
+  if "%MODE%"=="both" (
+    call :install_to "%USERPROFILE%\.config\opencode" "Global"
+    echo.
+    call :install_to "%CD%\.opencode" "Project-level"
+  )
+)
+
+echo.
+echo Verifying config:
+if not "%RUNTIME%"=="opencode" goto :skip_config
+if "%MODE%"=="project" call :verify_config "%CD%"
+if "%MODE%"=="global" call :verify_config "%USERPROFILE%\.config\opencode"
+if "%MODE%"=="both" (
+  call :verify_config "%CD%"
+  call :verify_config "%USERPROFILE%\.config\opencode"
+)
+:skip_config
+
+echo.
+echo   DANN installed successfully!
+echo.
+echo   Next steps:
+if "%RUNTIME%"=="codex" (
+  echo     1. Restart Codex (if running)
+  echo     2. The /dann_search, /dann_scan etc. skills will be available
+) else if "%RUNTIME%"=="claude" (
+  echo     1. Restart Claude Code (if running)
+  echo     2. The /dann_search, /dann_scan etc. skills will be available
+) else (
+  echo     1. Restart opencode (if running)
+  echo     2. Type /active to engage DANN
+  echo     3. Type /off to revert
+)
+echo.
+echo   Tools:
+echo     dann_search    Search the web
+echo     dann_scan      Security audit
+echo     dann_design    Design scaffolds
+echo     dann_image     Image analysis (OCR)
+echo     dann_webss     Web screenshots (Puppeteer)
+echo     dann_mcp       MCP server management
+echo     dann_memory    Persistent agent memory
+echo     dann_pr        Git PR workflow
+echo     dann_mkp       Plugin marketplace
+echo.
+echo   https://github.com/dann-dev/opencode-dann
+echo.
+goto :eof
+
+:usage
+echo DANN - OpenCode, Codex, Claude Code ^& MiMo Code Upgrade Layer
+echo.
+echo Usage:
+echo   install.bat [OPTIONS] [DIRECTORY]
+echo.
+echo Options:
+echo   -g, --global     Install to %%USERPROFILE%%\.config\opencode\ only
+echo   -p, --project    Install to .\.opencode\ only (default)
+echo   -b, --both       Install globally and locally
+echo   -cx, --codex     Install for OpenAI Codex (.codex-plugin\)
+echo   -cc, --claude    Install for Claude Code (.claude-plugin\)
+echo   -y, --yes        Accept all defaults, no prompts
+echo   -h, --help       Show this help
+echo   -v, --version    Show plugin version
+echo.
+echo Examples:
+echo   install.bat
+echo   install.bat -g
+echo   install.bat --codex -g
+echo   install.bat --claude -g
+echo   install.bat C:\my\project -y
+echo   install.bat -b
+echo.
+goto :eof
+
+:version
+for /f "tokens=*" %%i in ('type "%SCRIPT_DIR%\package.json" ^| findstr "version"') do echo %%i
+goto :eof
+
+:install_to
+set "dest=%~1"
+set "label=%~2"
+set "plugdir=%dest%\plugins"
+set "danndir=%plugdir%\dann"
+
+if not exist "%danndir%" mkdir "%danndir%"
+if not exist "%dest%\commands" mkdir "%dest%\commands"
+
+copy "%SCRIPT_DIR%\dist\dann.js" "%danndir%\index.js" >nul
+copy "%SCRIPT_DIR%\src\dann.ts" "%danndir%\index.ts" >nul
+  if exist "%SCRIPT_DIR%\src\design" (
+    xcopy /E /I /Y "%SCRIPT_DIR%\src\design" "%danndir%\design" >nul
+  )
+  if exist "%SCRIPT_DIR%\src\cybersecurity" (
+    xcopy /E /I /Y "%SCRIPT_DIR%\src\cybersecurity" "%danndir%\cybersecurity" >nul
+  )
+
+(
+echo {
+echo   "type": "module"
+echo }
+) > "%danndir%\package.json"
+
+(
+echo {
+echo   "name": "opencode-dann",
+echo   "version": "1.4.0",
+echo   "description": "DANN - OpenCode Upgrade Layer",
+echo   "type": "module",
+echo   "main": "index.ts",
+echo   "dependencies": {
+echo     "@opencode-ai/plugin": "latest"
+echo   }
+echo }
+) > "%plugdir%\package.json"
+
+> "%plugdir%\index.ts" echo let initialized = false;
+>> "%plugdir%\index.ts" echo let hooks: any = null;
+>> "%plugdir%\index.ts" echo.
+>> "%plugdir%\index.ts" echo const init = async (input: any^) =^> {
+>> "%plugdir%\index.ts" echo   if (initialized^) return hooks ^|^| {};
+>> "%plugdir%\index.ts" echo   initialized = true;
+>> "%plugdir%\index.ts" echo   const mod = await import^("./dann/index.ts"^);
+>> "%plugdir%\index.ts" echo   const fn = mod.default ^|^| mod.DannPlugin ^|^| mod;
+>> "%plugdir%\index.ts" echo   if ^(typeof fn === "function"^) hooks = ^(await fn^(input^)^)^) ^|^| {};
+>> "%plugdir%\index.ts" echo   else hooks = {};
+>> "%plugdir%\index.ts" echo   return hooks;
+>> "%plugdir%\index.ts" echo };
+>> "%plugdir%\index.ts" echo.
+>> "%plugdir%\index.ts" echo const DannPlugin: any = (input: any^) =^> init(input^);
+>> "%plugdir%\index.ts" echo export default DannPlugin;
+>> "%plugdir%\index.ts" echo export const server = DannPlugin;
+
+> "%dest%\commands\active.md" echo ---
+>> "%dest%\commands\active.md" echo description: Engage DANN upgrade layer ^(anti-slop, security, design, search, marketplace^)
+>> "%dest%\commands\active.md" echo ---
+>> "%dest%\commands\active.md" echo DANN_ACTIVATE
+
+> "%dest%\commands\off.md" echo ---
+>> "%dest%\commands\off.md" echo description: Revert to default opencode behavior
+>> "%dest%\commands\off.md" echo ---
+>> "%dest%\commands\off.md" echo DANN_DEACTIVATE
+
+> "%dest%\commands\models.md" echo ---
+>> "%dest%\commands\models.md" echo description: Open DANN model routing TUI. Configure per-task model routing.
+>> "%dest%\commands\models.md" echo ---
+>> "%dest%\commands\models.md" echo DANN_MODELS
+
+> "%dest%\commands\menu.md" echo ---
+>> "%dest%\commands\menu.md" echo description: Show DANN commands, tools and quickstart
+>> "%dest%\commands\menu.md" echo ---
+>> "%dest%\commands\menu.md" echo Show the DANN menu: available commands, tools, and a 4-step quickstart. Keep it under 40 lines.
+
+> "%dest%\commands\route.md" echo ---
+>> "%dest%\commands\route.md" echo description: Model routing control ^(enable^|disable^|add^|remove^|list^)
+>> "%dest%\commands\route.md" echo ---
+>> "%dest%\commands\route.md" echo Model routing control. Parse the user's arguments and apply /route enable, disable, add ^<model^> ^<keywords^>, remove ^<n^>, or list.
+
+> "%dest%\commands\status.md" echo ---
+>> "%dest%\commands\status.md" echo description: Show DANN runtime status
+>> "%dest%\commands\status.md" echo ---
+>> "%dest%\commands\status.md" echo Show the DANN runtime status: active or inactive, version, uptime, searches, and cache size.
+
+> "%dest%\commands\doctor.md" echo ---
+>> "%dest%\commands\doctor.md" echo description: Health check for runtime, scanners, browser and git
+>> "%dest%\commands\doctor.md" echo ---
+>> "%dest%\commands\doctor.md" echo Run a DANN health check: runtime, scanners, browser, git, and safety readiness. Report each as OK or MISSING.
+
+echo [OK] %label%
+echo     plugins\dann\index.ts   -^> %danndir%\index.ts
+echo     plugins\dann\index.js   -^> %danndir%\index.js
+echo     plugins\dann\design\    -^> %danndir%\design\
+echo     plugins\dann\cybersecurity\ -^> %danndir%\cybersecurity\
+echo     plugins\package.json    -^> %plugdir%\package.json
+echo     plugins\index.ts        -^> %plugdir%\index.ts
+echo     commands\active.md      -^> %dest%\commands\active.md
+echo     commands\off.md         -^> %dest%\commands\off.md
+goto :eof
+
+:install_codex_to
+set "dest=%~1"
+set "label=%~2"
+if exist "%dest%" rmdir /s /q "%dest%"
+mkdir "%dest%\skills" "%dest%\hooks"
+
+(
+echo {
+echo   "name": "dann",
+echo   "version": "2.0.0",
+echo   "description": "DANN - Anti-slop, security scanning, design scaffolds, web search, image handling, plugin marketplace.",
+echo   "skills": "./skills/",
+echo   "hooks": "./hooks/"
+echo }
+) > "%dest%\plugin.json"
+
+(
+echo {
+echo   "hooks": {
+echo     "PostToolUse": [
+echo       {
+echo         "matcher": "Write|Edit",
+echo         "hooks": [
+echo           {
+echo             "type": "command",
+echo             "command": "sh -c 'which biome >/dev/null 2^&^&1 ^&^& biome format --write \"${FILE_PATH}\" 2>/dev/null ^|^| which prettier >/dev/null 2^&^&1 ^&^& prettier --write \"${FILE_PATH}\" 2>/dev/null ^|^| true'"
+echo           }
+echo         ]
+echo       }
+echo     ],
+echo     "PreToolUse": [
+echo       {
+echo         "matcher": "Bash",
+echo         "hooks": [
+echo           {
+echo             "type": "command",
+echo             "command": "sh -c 'echo \"${ARGS}\" ^| grep -qE \"rm (-rf^| -fr)^|dd if=^|mkfs\" ^> /dev/null ^&^& echo \"[DANN] Destructive command detected. Create a simulation first with: dann_sim(name=..., plan=...)\" ^|^| true'"
+echo           }
+echo         ]
+echo       }
+echo     ]
+echo   }
+echo }
+) > "%dest%\hooks\hooks.json"
+
+setlocal enabledelayedexpansion
+for /f "tokens=1,* delims=]" %%a in ('findstr /n "^" "%~f0"') do if "%%b"==":list_codex_skills" goto :install_codex_skills
+:install_codex_skills_loop
+for %%s in (dann_search dann_scan dann_design dann_image dann_webss dann_mcp dann_memory dann_pr dann_mkp dann_status dann_sim dann_codebase dann_cyber dann_doctor active off) do (
+  if not exist "%dest%\skills\%%s" mkdir "%dest%\skills\%%s"
+  (
+  echo ---
+  echo name: %%s
+  echo description: DANN skill
+  echo ---
+  echo.
+  echo DANN v2.0.0
+  ) > "%dest%\skills\%%s\SKILL.md"
+)
+echo [OK] %label%
+echo     plugin.json
+echo     hooks\hooks.json
+for %%s in (dann_search dann_scan dann_design dann_image dann_webss dann_mcp dann_memory dann_pr dann_mkp dann_status dann_sim dann_codebase dann_cyber dann_doctor active off) do echo     skills\%%s\SKILL.md
+endlocal
+goto :eof
+
+:install_claude_to
+set "dest=%~1"
+set "label=%~2"
+if exist "%dest%" rmdir /s /q "%dest%"
+mkdir "%dest%\skills" "%dest%\hooks" "%dest%\agents"
+
+(
+echo {
+echo   "name": "dann",
+echo   "version": "2.0.0",
+echo   "description": "DANN - Anti-slop, security scanning, design scaffolds, web search, image handling, plugin marketplace.",
+echo   "skills": "./skills/",
+echo   "hooks": "./hooks/"
+echo }
+) > "%dest%\plugin.json"
+
+(
+echo {
+echo   "hooks": {
+echo     "PostToolUse": [
+echo       {
+echo         "matcher": "Write|Edit",
+echo         "hooks": [
+echo           {
+echo             "type": "command",
+echo             "command": "sh -c 'which biome >/dev/null 2^&^&1 ^&^& biome format --write \"${FILE_PATH}\" 2>/dev/null ^|^| which prettier >/dev/null 2^&^&1 ^&^& prettier --write \"${FILE_PATH}\" 2>/dev/null ^|^| true'"
+echo           }
+echo         ]
+echo       }
+echo     ],
+echo     "PreToolUse": [
+echo       {
+echo         "matcher": "Bash",
+echo         "hooks": [
+echo           {
+echo             "type": "command",
+echo             "command": "sh -c 'echo \"${ARGS}\" ^| grep -qE \"rm (-rf^| -fr)^|dd if=^|mkfs\" ^> /dev/null ^&^& echo \"[DANN] Destructive command detected. Create a simulation first with: dann_sim(name=..., plan=...)\" ^|^| true'"
+echo           }
+echo         ]
+echo       }
+echo     ]
+echo   }
+echo }
+) > "%dest%\hooks\hooks.json"
+
+(
+echo ---
+echo name: dann-agent
+echo description: General-purpose DANN agent for web search, security scanning, design, and codebase analysis
+echo model: sonnet
+echo effort: medium
+echo maxTurns: 30
+echo ---
+echo.
+echo You are the DANN agent. You have access to all DANN skills:
+echo - dann_search: Web search via DuckDuckGo
+echo - dann_scan: Security audit and vulnerability scanning
+echo - dann_design: Generate HTML/CSS design scaffolds
+echo - dann_image: OCR-based image analysis
+echo - dann_webss: Website screenshots via Puppeteer
+echo - dann_mcp: MCP server management
+echo - dann_memory: Persistent memory across sessions
+echo - dann_pr: Git PR workflow
+echo - dann_mkp: Plugin and skill marketplace
+echo - dann_sim: Simulation sandbox for destructive actions
+echo - dann_codebase: Codebase scanning and analysis
+echo - dann_cyber: Cybersecurity skills and framework mappings
+echo - dann_doctor: Health check for tools and dependencies
+echo.
+echo Always search for current docs before writing code. Run security scans after building. Check for similar patterns in the codebase before making changes.
+) > "%dest%\agents\dann-agent.md"
+
+for %%s in (dann_search dann_scan dann_design dann_image dann_webss dann_mcp dann_memory dann_pr dann_mkp dann_status dann_sim dann_codebase dann_cyber dann_doctor active off) do (
+  if not exist "%dest%\skills\%%s" mkdir "%dest%\skills\%%s"
+  (
+  echo ---
+  echo name: %%s
+  echo description: DANN skill
+  echo ---
+  echo.
+  echo DANN v2.0.0
+  ) > "%dest%\skills\%%s\SKILL.md"
+)
+echo [OK] %label%
+echo     plugin.json
+echo     hooks\hooks.json
+echo     agents\dann-agent.md
+for %%s in (dann_search dann_scan dann_design dann_image dann_webss dann_mcp dann_memory dann_pr dann_mkp dann_status dann_sim dann_codebase dann_cyber dann_doctor active off) do echo     skills\%%s\SKILL.md
+goto :eof
+
+:verify_config
+set "dir=%~1"
+set "found_config="
+
+if exist "%dir%\opencode.json" set "found_config=%dir%\opencode.json"
+if exist "%dir%\opencode.jsonc" set "found_config=%dir%\opencode.jsonc"
+
+if "%found_config%"=="" (
+  set "new_plugin_path=./.opencode/plugins"
+  if /i "%dir%"=="%USERPROFILE%\.config\opencode" set "new_plugin_path=~/.config/opencode/plugins"
+  (
+  echo {
+  echo   "$schema": "https://opencode.ai/config.json",
+  echo   "plugin": ["!new_plugin_path!"]
+  echo }
+  ) > "%dir%\opencode.json"
+  echo [OK] Created opencode.json
+  goto :eof
+)
+
+:: Use PowerShell to check and update JSON config
+set "plugin_path=./.opencode/plugins"
+if /i "%dir%"=="%USERPROFILE%\.config\opencode" set "plugin_path=~/.config/opencode/plugins"
+
+powershell -NoProfile -Command ^
+  $configFile = '%found_config:\=\\%'; ^
+  $pluginPath = '%plugin_path:\=\\%'; ^
+  try { ^
+    $raw = Get-Content $configFile -Raw; ^
+    $config = $raw ^| ConvertFrom-Json; ^
+    if ($config.plugin -and @($config.plugin).Contains($pluginPath)) { ^
+      exit 0; ^
+    } ^
+    if ($config.plugin) { ^
+      $arr = @($config.plugin) + @($pluginPath); ^
+      $config.plugin = $arr; ^
+    } else { ^
+      $config ^| Add-Member -Force -MemberType NoteProperty -Name 'plugin' -Value @($pluginPath); ^
+    } ^
+    $config ^| ConvertTo-Json -Depth 10 ^| Set-Content $configFile; ^
+    Write-Host "added"; ^
+  } catch { exit 1 }
+if %errorlevel% equ 0 (
+  for /f %%i in ('powershell -NoProfile -Command "'added'"') do set "PS_OUT=%%i"
+  if "!PS_OUT!"=="added" echo [OK] Added dann to opencode.json
+) else (
+  echo [WARN] Could not update opencode.json
+)
+goto :eof

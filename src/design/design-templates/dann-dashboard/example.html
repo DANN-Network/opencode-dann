@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Northwind — Operations</title>
+<style>
+  :root {
+    --bg: #f6f6f7; --surface: #fff; --surface-2: #fafafa;
+    --fg: #16161a; --fg-muted: #6b6b74; --border: #e6e6ea;
+    --accent: #1f5eff; --accent-soft: #eaf0ff;
+    --ok: #0f7b4f; --warn: #9a5b00; --bad: #b3261e;
+    --r: 10px; --sp: 8px;
+    --font: ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  .app { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+
+  aside { background: #101014; color: #c9c9d1; padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 20px; color: #fff; font-weight: 600; letter-spacing: -0.01em; }
+  .brand i { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); display: inline-block; }
+  .nav-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #6f6f7b; padding: 14px 10px 6px; }
+  aside a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 7px; color: inherit; text-decoration: none; font-size: 13.5px; }
+  aside a:hover { background: #1c1c22; color: #fff; }
+  aside a[aria-current="page"] { background: #22222a; color: #fff; }
+  aside a svg { width: 16px; height: 16px; opacity: .8; }
+
+  main { min-width: 0; }
+  header.top { height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 24px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .search { flex: 0 1 360px; position: relative; }
+  .search input { width: 100%; height: 34px; padding: 0 10px 0 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); font: inherit; color: inherit; }
+  .search svg { position: absolute; left: 10px; top: 9px; width: 15px; height: 15px; color: var(--fg-muted); }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-weight: 500; cursor: pointer; }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.05); }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: #d9d9e2; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+
+  .content { padding: 24px; max-width: 1440px; }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  h1 { font-size: 20px; letter-spacing: -0.02em; font-weight: 600; }
+  .sub { color: var(--fg-muted); font-size: 13px; margin-top: 2px; }
+  .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
+  .segmented button { height: 30px; padding: 0 10px; border: 0; background: transparent; font: inherit; font-size: 12.5px; color: var(--fg-muted); cursor: pointer; }
+  .segmented button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
+  .kpi { padding: 14px 16px; }
+  .kpi .label { color: var(--fg-muted); font-size: 12px; display: flex; justify-content: space-between; }
+  .kpi .value { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .delta { font-size: 12px; font-weight: 500; }
+  .delta.up { color: var(--ok); } .delta.down { color: var(--bad); }
+  .spark { margin-top: 10px; height: 28px; width: 100%; }
+
+  .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .panel { padding: 16px; }
+  .panel h2 { font-size: 13px; font-weight: 600; letter-spacing: 0; }
+  .panel .hint { color: var(--fg-muted); font-size: 12px; }
+  .panel-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
+
+  .chart { width: 100%; height: 220px; display: block; }
+  .legend { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--fg-muted); }
+  .legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 6px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-muted); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr:hover { background: var(--surface-2); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .ok { color: var(--ok); } .ok .dot { background: var(--ok); }
+  .warn { color: var(--warn); } .warn .dot { background: var(--warn); }
+  .bad { color: var(--bad); } .bad .dot { background: var(--bad); }
+
+  .list { list-style: none; display: grid; gap: 12px; }
+  .list li { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .list li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .list .meta { color: var(--fg-muted); font-size: 12px; }
+  .bar { height: 6px; border-radius: 99px; background: var(--surface-2); margin-top: 8px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); }
+
+  @media (max-width: 1100px) {
+    .app { grid-template-columns: 1fr; }
+    aside { display: none; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .content { padding: 14px; }
+    .kpis { grid-template-columns: 1fr; }
+    .search { display: none; }
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><i></i> Northwind</div>
+    <a href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19V5m0 14h16M8 15l3-4 3 3 4-6"/></svg>Revenue</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 11a3 3 0 1 0 0-6"/></svg>Customers</a>
+    <div class="nav-label">Operations</div>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Orders</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7l9-4 9 4-9 4-9-4Zm0 5l9 4 9-4M3 17l9 4 9-4"/></svg>Inventory</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v18M3 12h18"/></svg>Reports</a>
+    <div class="nav-label">Settings</div>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6 1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Workspace</a>
+  </aside>
+
+  <main>
+    <header class="top">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" placeholder="Search orders, customers, invoices" aria-label="Search">
+      </div>
+      <div class="top-actions">
+        <button class="btn">Export</button>
+        <button class="btn primary">New order</button>
+        <div class="avatar" aria-label="Signed in as Ana Wijaya">AW</div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <h1>Overview</h1>
+          <p class="sub">Last 30 days · updated 2 minutes ago</p>
+        </div>
+        <div class="segmented" role="group" aria-label="Date range">
+          <button aria-pressed="false">7d</button>
+          <button aria-pressed="true">30d</button>
+          <button aria-pressed="false">90d</button>
+        </div>
+      </div>
+
+      <section class="kpis" aria-label="Key metrics">
+        <article class="card kpi">
+          <div class="label"><span>Monthly revenue</span><span class="delta up">+12.4%</span></div>
+          <div class="value">$284,160</div>
+          <svg class="spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true">
+            <polyline fill="none" stroke="#1f5eff" stroke-width="1.6" points="0,22 20,19 40,21 60,15 80,17 100,11 120,13 140,8 160,10 180,5 200,7"/>
+          </svg>
+        </article>
+        <article class="card kpi">
+          <div class="label"><span>Orders</span><span class="delta up">+4.1%</span></div>
+          <div class="value">3,942</div>
+          <svg class="spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true">
+            <polyline fill="none" stroke="#8b8b96" stroke-width="1.6" points="0,18 20,20 40,16 60,17 80,13 100,15 120,12 140,14 160,10 180,12 200,9"/>
+          </svg>
+        </article>
+        <article class="card kpi">
+          <div class="label"><span>Refund rate</span><span class="delta down">+0.3%</span></div>
+          <div class="value">1.8%</div>
+          <svg class="spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true">
+            <polyline fill="none" stroke="#b3261e" stroke-width="1.6" points="0,12 20,14 40,11 60,15 80,13 100,17 120,15 140,18 160,16 180,19 200,17"/>
+          </svg>
+        </article>
+        <article class="card kpi">
+          <div class="label"><span>Active customers</span><span class="delta up">+2.8%</span></div>
+          <div class="value">12,470</div>
+          <svg class="spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true">
+            <polyline fill="none" stroke="#0f7b4f" stroke-width="1.6" points="0,20 20,18 40,19 60,16 80,17 100,14 120,15 140,12 160,13 180,10 200,11"/>
+          </svg>
+        </article>
+      </section>
+
+      <div class="grid">
+        <section class="card panel" aria-labelledby="rev-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="rev-title">Revenue</h2>
+              <p class="hint">Daily gross, USD</p>
+            </div>
+            <div class="legend"><span><i style="background:#1f5eff"></i>This period</span><span><i style="background:#c9c9d2"></i>Previous</span></div>
+          </div>
+          <svg class="chart" viewBox="0 0 620 220" preserveAspectRatio="none" role="img" aria-label="Revenue trend for the last 30 days, up 12.4 percent">
+            <g stroke="#eeeef2" stroke-width="1">
+              <line x1="0" y1="20" x2="620" y2="20"/><line x1="0" y1="70" x2="620" y2="70"/>
+              <line x1="0" y1="120" x2="620" y2="120"/><line x1="0" y1="170" x2="620" y2="170"/>
+            </g>
+            <polyline fill="none" stroke="#c9c9d2" stroke-width="2" points="0,150 40,146 80,152 120,140 160,144 200,132 240,138 280,126 320,130 360,120 400,126 440,116 480,120 520,112 560,116 600,108 620,110"/>
+            <polyline fill="none" stroke="#1f5eff" stroke-width="2.4" points="0,140 40,132 80,138 120,122 160,128 200,112 240,118 280,102 320,108 360,94 400,100 440,86 480,92 520,80 560,86 600,72 620,76"/>
+            <circle cx="600" cy="72" r="4" fill="#1f5eff"/>
+          </svg>
+        </section>
+
+        <section class="card panel" aria-labelledby="chan-title">
+          <div class="panel-head"><h2 id="chan-title">Channels</h2><span class="hint">Share of revenue</span></div>
+          <ul class="list">
+            <li><div><div>Direct</div><div class="meta">$121,400</div><div class="bar"><span style="width:43%"></span></div></div><div class="meta">43%</div></li>
+            <li><div><div>Organic search</div><div class="meta">$88,900</div><div class="bar"><span style="width:31%"></span></div></div><div class="meta">31%</div></li>
+            <li><div><div>Paid social</div><div class="meta">$46,200</div><div class="bar"><span style="width:16%"></span></div></div><div class="meta">16%</div></li>
+            <li><div><div>Email</div><div class="meta">$27,660</div><div class="bar"><span style="width:10%"></span></div></div><div class="meta">10%</div></li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="card panel" aria-labelledby="orders-title">
+        <div class="panel-head"><h2 id="orders-title">Recent orders</h2><a href="#" style="font-size:12.5px;color:var(--accent);text-decoration:none">View all</a></div>
+        <table>
+          <thead><tr><th>Order</th><th>Customer</th><th>Status</th><th class="num">Items</th><th class="num">Total</th></tr></thead>
+          <tbody>
+            <tr><td>#4821</td><td>Maya Kusuma</td><td><span class="pill ok"><i class="dot"></i>Paid</span></td><td class="num">3</td><td class="num">$248.00</td></tr>
+            <tr><td>#4820</td><td>Rizky Pratama</td><td><span class="pill ok"><i class="dot"></i>Paid</span></td><td class="num">1</td><td class="num">$59.00</td></tr>
+            <tr><td>#4819</td><td>Dewi Lestari</td><td><span class="pill warn"><i class="dot"></i>Pending</span></td><td class="num">2</td><td class="num">$134.50</td></tr>
+            <tr><td>#4818</td><td>Andi Saputra</td><td><span class="pill bad"><i class="dot"></i>Refunded</span></td><td class="num">1</td><td class="num">$89.00</td></tr>
+            <tr><td>#4817</td><td>Siti Rahma</td><td><span class="pill ok"><i class="dot"></i>Paid</span></td><td class="num">4</td><td class="num">$312.00</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>

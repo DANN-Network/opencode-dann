@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run typecheck
+
+      - run: bash -n install.sh
+
+      - run: bash -n uninstall.sh
+
+      - run: bun audit
+
+      - name: Semgrep
+        run: |
+          python3 -m pip install --user semgrep
+          "$HOME/.local/bin/semgrep" --config=p/owasp-top-ten --config=p/secrets --error .
+
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - run: bun run lint
+
+      - run: bun run build
+
+      - run: bun test

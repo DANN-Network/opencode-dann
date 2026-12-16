@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Activity — Meridian</title>
+<style>
+  :root{--bg:#f6f6f7;--surface:#fff;--fg:#121214;--muted:#70707a;--border:#e6e6ea;--accent:#1a56f0;--accent-soft:#eaf0ff;--ok:#0f7b4f;--font:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:var(--font);background:#e9e9ed;color:var(--fg);display:grid;place-items:center;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .phone{width:390px;height:844px;max-height:100vh;background:var(--bg);position:relative;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px -30px rgba(0,0,0,.35);border-radius:44px;border:10px solid #0d0d0f}
+  @media(max-width:520px){body{place-items:stretch}.phone{width:100%;height:100dvh;border-radius:0;border:0;box-shadow:none}}
+  .status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:12.5px;font-weight:600;background:var(--surface);flex:none}
+  .status .icons{display:flex;gap:5px;align-items:center}
+  .status .icons i{width:4px;height:4px;border-radius:50%;background:var(--fg);display:block}
+  .status .battery{width:20px;height:10px;border:1.4px solid var(--fg);border-radius:3px;position:relative}
+  .status .battery::after{content:"";position:absolute;inset:1.5px;right:6px;background:var(--fg);border-radius:1px}
+
+  header{height:52px;display:flex;align-items:center;gap:10px;padding:0 18px;background:var(--surface);border-bottom:1px solid var(--border);flex:none}
+  header h1{font-size:19px;font-weight:650;letter-spacing:-.02em;flex:1}
+  .icon-btn{width:40px;height:40px;border:0;background:transparent;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--fg);flex:none;margin-right:-8px}
+  .icon-btn:active{background:#f0f0f3}
+  .icon-btn svg{width:21px;height:21px}
+  .avatar{width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:11.5px;font-weight:650;flex:none}
+
+  .filters{display:flex;gap:8px;padding:12px 18px 14px;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto;flex:none;scrollbar-width:none}
+  .filters::-webkit-scrollbar{display:none}
+  .chip{flex:none;height:32px;padding:0 13px;border-radius:99px;border:1px solid var(--border);background:var(--surface);font:inherit;font-size:13px;color:var(--muted);cursor:pointer}
+  .chip[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:#fff;font-weight:500}
+
+  main{flex:1;overflow-y:auto;padding:14px 14px 96px;-webkit-overflow-scrolling:touch}
+  .day{font-size:11.5px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:8px 6px 10px}
+  .item{display:grid;grid-template-columns:40px 1fr auto;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px}
+  .item .glyph{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+  .item .glyph svg{width:20px;height:20px}
+  .item .glyph.green{background:#e8f5ee;color:var(--ok)}
+  .item .glyph.amber{background:#fff4e0;color:#9a5b00}
+  .item .title{font-size:14.5px;font-weight:550;letter-spacing:-.01em}
+  .item .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .amount{font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+  .amount small{display:block;font-size:11.5px;font-weight:400;color:var(--muted);margin-top:2px}
+  .amount.pos{color:var(--ok)}
+  .fab{position:absolute;right:18px;bottom:calc(72px + 18px);width:52px;height:52px;border-radius:50%;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px -6px rgba(26,86,240,.6);cursor:pointer;z-index:5}
+  .fab:active{transform:scale(.96)}
+  .fab svg{width:23px;height:23px}
+
+  nav.tabs{height:calc(58px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(4,1fr);background:rgba(255,255,255,.94);backdrop-filter:blur(14px);border-top:1px solid var(--border);flex:none}
+  .tab{display:grid;justify-items:center;align-content:center;gap:2px;border:0;background:none;font:inherit;font-size:10.5px;color:var(--muted);cursor:pointer;padding-top:6px}
+  .tab svg{width:23px;height:23px}
+  .tab[aria-current="page"]{color:var(--accent);font-weight:600}
+  .tab:active{opacity:.7}
+  .empty{display:none;text-align:center;padding:60px 20px;color:var(--muted)}
+  .empty strong{display:block;color:var(--fg);font-size:15px;margin-bottom:4px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status"><span>9:41</span><div class="icons"><i></i><i></i><span class="battery" aria-hidden="true"></span></div></div>
+
+  <header>
+    <h1>Activity</h1>
+    <button class="icon-btn" aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+    <div class="avatar" aria-label="Account: Ana Wijaya">AW</div>
+  </header>
+
+  <div class="filters" role="group" aria-label="Filters">
+    <button class="chip" aria-pressed="true">All</button>
+    <button class="chip" aria-pressed="false">Income</button>
+    <button class="chip" aria-pressed="false">Expenses</button>
+    <button class="chip" aria-pressed="false">Transfers</button>
+    <button class="chip" aria-pressed="false">Bills</button>
+  </div>
+
+  <main>
+    <p class="day">Today</p>
+
+    <article class="item">
+      <div class="glyph green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg></div>
+      <div><div class="title">Invoice paid</div><div class="sub">Northwind · INV-4821</div></div>
+      <div class="amount pos">+$2,400.00<small>09:12</small></div>
+    </article>
+
+    <article class="item">
+      <div class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/></svg></div>
+      <div><div class="title">Card payment</div><div class="sub">Figma · Subscription</div></div>
+      <div class="amount">−$45.00<small>08:40</small></div>
+    </article>
+
+    <p class="day">Yesterday</p>
+
+    <article class="item">
+      <div class="glyph amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg></div>
+      <div><div class="title">Transfer to savings</div><div class="sub">Business reserve · 12.4% APY</div></div>
+      <div class="amount">−$1,000.00<small>18:02</small></div>
+    </article>
+
+    <article class="item">
+      <div class="glyph green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg></div>
+      <div><div class="title">Refund received</div><div class="sub">Cloud hosting · Partial</div></div>
+      <div class="amount pos">+$18.40<small>16:25</small></div>
+    </article>
+
+    <article class="item">
+      <div class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l5 5v13H6z"/><path d="M15 3v5h5"/></svg></div>
+      <div><div class="title">Bill scheduled</div><div class="sub">Electricity · Auto-pay on 18 Dec</div></div>
+      <div class="amount">−$84.20<small>11:00</small></div>
+    </article>
+
+    <div class="empty" id="empty"><strong>Nothing here yet</strong>Transactions that match this filter will appear here.</div>
+  </main>
+
+  <button class="fab" aria-label="New transaction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg></button>
+
+  <nav class="tabs" aria-label="Primary">
+    <button class="tab" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5m0 14h16M8 15l3-4 3 3 4-6"/></svg>Activity
+    </button>
+    <button class="tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/></svg>Cards
+    </button>
+    <button class="tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>Insights
+    </button>
+    <button class="tab">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>Profile
+    </button>
+  </nav>
+</div>
+
+<script>
+  const chips = document.querySelectorAll('.chip');
+  const tabs = document.querySelectorAll('.tab');
+  chips.forEach((chip) => chip.addEventListener('click', () => {
+    chips.forEach((c) => c.setAttribute('aria-pressed', 'false'));
+    chip.setAttribute('aria-pressed', 'true');
+  }));
+  tabs.forEach((tab) => tab.addEventListener('click', () => {
+    tabs.forEach((t) => t.removeAttribute('aria-current'));
+    tab.setAttribute('aria-current', 'page');
+  }));
+</script>
+</body>
+</html>
